@@ -16,7 +16,7 @@ const topics = [
  ['Метод опорных векторов (SVM)','split','1-22','18'],
  ['Признаки и снижение размерности','layers','241,256,265-266','19-21'],
  ['Кластеризация и обучение без учителя','group','211-212,235-239,249-250,261-262,268','22-26'],
- ['Нейронные сети','circuit-board','244-245,263-264','27-32']
+ ['Нейронные сети','circuit-board','244-245,263-264,275','27-32']
 ]
 const pages = [1,1,2,3,3,4,5,5,6,7,7,8,9,10,10,11,12,13,13,14,15,16,17,17,18,19,20,20,21,22,23,24]
 const roles = 'В конспекте названия выборок поменяны местами относительно распространённой практики. Обычно параметры подбирают на валидационной выборке, а итоговое качество измеряют на отложенной тестовой.'
@@ -98,7 +98,7 @@ const oral=read('materials/answers.md').split(/^## /m).slice(1).map((part,i)=>{
  assert(md.includes('*Источник:'),line)
  return {id:'k'+n,n,title:line.slice(line.indexOf(' ')+1),page:pages[i],core:cores[i],html:render(md),note:oralNotes[n],missing:md.includes('Л03'),extra:md.includes('(доп.'),record:md.includes('зап.')}
 })
-assert.equal(tests.length,274)
+assert.equal(tests.length,275)
 assert.equal(oral.length,32)
 assert.equal(cores.length,oral.length)
 for (const [k,d] of [[2,tests],[3,oral]]) {

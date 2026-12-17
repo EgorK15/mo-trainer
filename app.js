@@ -30,6 +30,12 @@ function toast(msg){
  timer=setTimeout(()=>el.hidden=true,4000)
 }
 try{data=JSON.parse(localStorage.getItem(key))||data}catch{toast('Не удалось загрузить прогресс в этом браузере')}
+// Keep the current position and grades when new questions extend the bank.
+if(data.runs.marathon){
+ const ids=data.runs.marathon.ids
+ const seen=new Set(ids)
+ for(const q of tests)if(!seen.has(q.id))ids.push(q.id)
+}
 function save(){
  try{localStorage.setItem(key,JSON.stringify(data))}
  catch{toast('Не удалось сохранить данные. Скачайте прогресс во вкладке «Прогресс».')}
@@ -46,7 +52,7 @@ function header(){
 }
 const modes=[
  ['ticket','Случайный билет','10 вопросов из теста','Начать билет'],
- ['marathon','Марафон','Все 274 вопроса теста','Начать марафон'],
+ ['marathon','Марафон',`Весь тест · ${tests.length} вопросов`,'Начать марафон'],
  ['oral','Коллоквиум','2 вопроса · ответ от руки','Взять билет']
 ]
 function banner(){
@@ -192,12 +198,13 @@ function theory(q){
   cv:'https://scikit-learn.org/stable/modules/cross_validation.html',
   bayes:'https://scikit-learn.org/stable/modules/naive_bayes.html',
   distance:'https://docs.scipy.org/doc/scipy/reference/generated/scipy.spatial.distance.mahalanobis.html',
-  means:'https://theory.stanford.edu/~sergei/papers/kMeansPP-soda.pdf'
+  means:'https://theory.stanford.edu/~sergei/papers/kMeansPP-soda.pdf',
+  hebb:'https://neuronaldynamics.epfl.ch/online/Ch19.S2.html'
  }
  const ref=q.page?({9:'cv',11:'bayes',13:'distance',15:'distance',17:'tree',23:'means'})[q.n]:
- [63,64].includes(q.n)?'tree':[168,170,171].includes(q.n)?'bayes':[5,6,11].includes(q.n)?'svm':''
+ [63,64].includes(q.n)?'tree':[168,170,171].includes(q.n)?'bayes':[5,6,11].includes(q.n)?'svm':q.n===275?'hebb':''
  return q.note?`<div class="notice"><b>${icon('triangle-alert')} ${q.note.startsWith('Прямое')?'Расхождение с лекцией':'Уточнение по теории'}</b>${q.note}
- ${ref?`<a href="${urls[ref]}" target="_blank" rel="noopener">${ref==='means'?'Статья о k-means++':ref==='distance'?'SciPy':'scikit-learn'} ${icon('external-link')}</a>`:''}</div>`:''
+ ${ref?`<a href="${urls[ref]}" target="_blank" rel="noopener">${ref==='means'?'Статья о k-means++':ref==='distance'?'SciPy':ref==='hebb'?'Neuronal Dynamics · § 19.2':'scikit-learn'} ${icon('external-link')}</a>`:''}</div>`:''
 }
 function explanation(q){
  if(q.page)return `<div class="answer oralAnswer">
@@ -332,7 +339,7 @@ function setupPad(q,answered){
  }
 }
 function help(){
- modal('Как заниматься',`<p>В билете 10 случайных утверждений без повторов. В марафоне все 274 идут по порядку. Выберите «Верно» или «Неверно» клавишами 1 и 2. Enter после ответа открывает следующий вопрос. Правильный ответ даёт +1, ошибка −1.</p>
+ modal('Как заниматься',`<p>В билете 10 случайных утверждений без повторов. В марафоне все ${tests.length} идут по порядку. Выберите «Верно» или «Неверно» клавишами 1 и 2. Enter после ответа открывает следующий вопрос. Правильный ответ даёт +1, ошибка −1.</p>
  <p>В коллоквиуме два вопроса. Пишите мышью, пальцем или на клавиатуре. Откройте ответ и под ним нажмите «Знаю» или «Повторить». Просмотр сам по себе ничего не засчитывает.</p>
  <p>Каждый вопрос учитывается один раз по последней оценке. Ошибка возвращает его в «Повторить». Сводный процент округляется вниз. Прогресс сохраняется в этом браузере.</p>
  <h3>Материалы</h3>
