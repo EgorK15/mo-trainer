@@ -200,10 +200,23 @@ function theory(q){
  ${ref?`<a href="${urls[ref]}" target="_blank" rel="noopener">${ref==='means'?'Статья о k-means++':ref==='distance'?'SciPy':'scikit-learn'} ${icon('external-link')}</a>`:''}</div>`:''
 }
 function explanation(q){
- if(q.page)return `<div class="answer">
- <div class="line wrapRow"><h3>Ответ из конспекта</h3><a href="materials/answers.pdf#page=${q.page}" target="_blank" rel="noopener">PDF · стр. ${q.page} ${icon('external-link')}</a></div>
+ if(q.page)return `<div class="answer oralAnswer">
+ <div class="line wrapRow">
+ <div class="switch" role="group" aria-label="Объём ответа">
+ ${btn('section:core','Ядро ответа','','aria-pressed="true"')}
+ ${btn('section:reference','Теоретическая справка','','aria-pressed="false"')}
+ </div>
+ <a href="materials/answers.pdf#page=${q.page}" target="_blank" rel="noopener">PDF · стр. ${q.page} ${icon('external-link')}</a></div>
+ <section data-part="core">
+ <h3>Что написать в билете</h3>
+ <article class="core">${q.core}</article>
+ <div class="source">Рекомендуемый минимум по конспекту. ${q.missing?'Л03 не приложена. ':''}${q.note?btn('section:reference',icon('triangle-alert')+'Уточнение по теории','noteLink'):''}</div>
+ </section>
+ <section data-part="reference" hidden>
+ <h3>Полный ответ из конспекта</h3>
  ${q.missing||q.extra||q.record?`<p class="source">${q.missing?'Л03 отсутствует среди приложенных презентаций. ':''}${q.record?'Расшифровки записей отдельно не приложены. ':''}${q.extra?'Пометки «доп.» в оригинале обозначают дополнения вне лекций.':''}</p>`:''}
- ${theory(q)}<article>${q.html}</article></div>`
+ ${theory(q)}<article>${q.html}</article>
+ ${btn('section:core',icon('arrow-left')+'К ядру ответа')}</section></div>`
  const ref=q.ref.replace('?','').split(' ').map(v=>'Л0'+v.replace('.',' · сл. ')).join(' / ')
  return `<div class="answer"><h3>Ответ по банку — ${label(q.value).toLowerCase()}</h3>
  ${q.uncertain?'<div class="notice">Ответ отмечен ⚠ в банке. Подтверждение по ключу Moodle не найдено.</div>':''}
@@ -361,6 +374,17 @@ document.addEventListener('click',e=>{
  if(!button)return
  e.preventDefault()
  const [a,v]=button.dataset.action.split(':')
+ if(a==='section'){
+  const box=button.closest('.oralAnswer')
+  for(const section of box.querySelectorAll('[data-part]'))section.hidden=section.dataset.part!==v
+  for(const tab of box.querySelectorAll('.switch button')){
+   const selected=tab.dataset.action===button.dataset.action
+   tab.setAttribute('aria-pressed',String(selected))
+   if(selected)tab.focus({preventScroll:true})
+  }
+  if(!button.closest('.switch'))box.scrollIntoView({block:'start'})
+  return
+ }
  if(a==='bank')filter={}
  if(['home','stats','bank','summary'].includes(a))return show(a)
  if(a==='topic'||a==='filter'){filter={[a==='topic'?'topic':'status']:v};return show('bank')}
@@ -386,6 +410,7 @@ document.addEventListener('click',e=>{
   const detail=$('#detail')
   detail.hidden=!detail.hidden
   if(a==='reveal'){
+   if(!detail.hidden)detail.querySelector('.switch button').click()
    current.drafts[current.ids[current.index]].reveal=!detail.hidden
    button.innerHTML=icon(detail.hidden?'eye':'eye-off')+(detail.hidden?'Посмотреть ответ':'Скрыть ответ')
    save()

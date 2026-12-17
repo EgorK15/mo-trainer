@@ -50,6 +50,13 @@ try{
  await screenshot('oral')
  await action('reveal')
  await screenshot('answer')
+ await action('section:reference')
+ assert.equal(await p.locator('[data-part="reference"]').isVisible(),true)
+ await screenshot('reference')
+ await action('reveal')
+ await action('reveal')
+ assert.equal(await p.locator('article.core').isVisible(),true)
+ assert.equal(await p.inputValue('textarea'),'Текст ответа')
  await action('mark:1')
  await action('next')
  await action('reveal')
@@ -79,13 +86,25 @@ try{
  await action('theme')
  await action('bank')
  await screenshot('bank')
+ await p.locator('[data-action="read:k23"]').click()
+ assert(await p.locator('dialog .core').isVisible())
+ await screenshot('short-mobile')
+ await action('section:reference')
+ assert(await p.locator('dialog [data-part="reference"]').isVisible())
+ await action('close')
  const issues=await ev(String.raw`(()=>{
  const issues=[]
  for(const q of oral) {
   current={index:0,ids:[q.id],name:type(q),drafts:{},answers:{[q.id]:true}}
   run()
-  const el=document.querySelector('article')
-  if(!el.innerText.includes('Источник')||/MATHFORMULA|\*\*|\$\$/.test(el.innerText)||document.body.scrollWidth>innerWidth||el.querySelector('.katex-error'))issues.push(q.n)
+  const core=document.querySelector('article.core')
+  const ref=document.querySelector('[data-part="reference"] article')
+  const broken=el=>/MATHFORMULA|\*\*|\$\$/.test(el.innerText)||document.body.scrollWidth>innerWidth||el.querySelector('.katex-error')||!el.offsetHeight
+  if(broken(core)||ref.offsetHeight||core.innerText.length<100)issues.push([q.n,'core'])
+  document.querySelector('.switch button:last-child').click()
+  if(broken(ref)||core.offsetHeight||!ref.innerText.includes('Источник'))issues.push([q.n,'reference'])
+  document.querySelector('.switch button:first-child').click()
+  if(broken(core)||ref.offsetHeight)issues.push([q.n,'back'])
  }
  return issues
  })()`)

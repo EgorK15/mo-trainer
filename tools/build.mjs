@@ -83,16 +83,24 @@ function render(md) {
  assert(!plain.includes('$'),plain)
  return marked.parse(plain,{gfm:true}).replace(/MATHFORMULA(\d+)END/g,(_,idx)=>math[idx])
 }
+const cores=read('materials/core.md').split(/^## /m).slice(1).map((part,i)=>{
+ const [id,...body]=part.split('\n')
+ assert.equal(id,String(i+1),'Нарушена нумерация кратких ответов')
+ const md=body.join('\n').trim()
+ assert(md.length>100,'Пустое ядро '+id)
+ return render(md)
+})
 const oral=read('materials/answers.md').split(/^## /m).slice(1).map((part,i)=>{
  const n=i+1
  const [line,...body]=part.split('\n')
  assert(line.startsWith(n+'. '))
  const md=body.join('\n').replace(/\n---\s*$/,'').trim()
  assert(md.includes('*Источник:'),line)
- return {id:'k'+n,n,title:line.slice(line.indexOf(' ')+1),page:pages[i],html:render(md),note:oralNotes[n],missing:md.includes('Л03'),extra:md.includes('(доп.'),record:md.includes('зап.')}
+ return {id:'k'+n,n,title:line.slice(line.indexOf(' ')+1),page:pages[i],core:cores[i],html:render(md),note:oralNotes[n],missing:md.includes('Л03'),extra:md.includes('(доп.'),record:md.includes('зап.')}
 })
 assert.equal(tests.length,274)
 assert.equal(oral.length,32)
+assert.equal(cores.length,oral.length)
 for (const [k,d] of [[2,tests],[3,oral]]) {
  topics.forEach((t,index)=>expand(t[k]).forEach(n=>{
   assert.equal(d[n-1].topic,undefined,n)
