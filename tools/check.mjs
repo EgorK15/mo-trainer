@@ -12,6 +12,55 @@ p.on('requestfailed',r=>errors.push(r.url()))
 const action=a=>p.locator('[data-action="'+a+'"]').first().click()
 const ev=code=>p.evaluate(code)
 const screenshot=async f=>{await p.evaluate(()=>document.fonts.ready);await p.screenshot({path:'.qa/'+f+'.png'})}
+async function checkPending(id,limit){
+ const filtered=id+'Pending'
+ const isOral=id==='oral'
+ await ev('data=initial();save();show("home")')
+ await action('go:'+id)
+ const original=await ev('current.ids')
+ if(isOral)await p.fill('textarea','Обычный билет')
+ await action('home')
+ await action('pending:'+id)
+ await action('go:'+filtered)
+ assert.equal(await ev('new Set(current.ids).size'),limit)
+ assert(await ev('current.ids.every(i=>!!byId[i].page==='+isOral+')'))
+ await action('home')
+ await action('pending:'+id)
+ await action('go:'+id)
+ assert.deepEqual(await ev('current.ids'),original)
+ if(isOral)assert.equal(await p.inputValue('textarea'),'Обычный билет')
+ await action('home')
+ const pool=isOral?'oral':'tests'
+ // Leave the first question unseen, the second marked for review.
+ await ev(`delete data.runs.${filtered};${pool}.slice(1).forEach((q,i)=>data.history[q.id]={ok:i>0,attempts:1,hits:Number(i>0)});save();home()`)
+ await action('pending:'+id)
+ await p.reload()
+ assert.equal(await p.locator('[data-action="pending:'+id+'"] b').innerText(),'2')
+ assert.equal(await p.locator('[role="switch"][aria-checked=true]').count(),1)
+ await action('go:'+filtered)
+ assert.deepEqual(await ev('current.ids.slice().sort()'),isOral?['k1','k2']:['t1','t2'])
+ const answer=async ok=>{
+  if(isOral){
+   await action('reveal')
+   await action('mark:'+Number(ok))
+  }else await action('answer:'+await ev('Number(byId[current.ids[current.index]].value==='+ok+')'))
+  await action('next')
+ }
+ await answer(true)
+ const last=await ev('current.ids[1]')
+ await answer(false)
+ await action('again')
+ assert.deepEqual(await ev('current.ids'),[last])
+ await answer(true)
+ assert.equal(await p.locator('[data-action=again]').count(),0)
+ await action('home')
+ assert(await p.locator('[data-action="go:'+filtered+'"]').isDisabled())
+ assert.equal(await p.locator('[data-action="pending:'+id+'"] b').innerText(),'0')
+ assert(await ev('document.body.scrollWidth<=innerWidth'))
+ await action('pending:'+id)
+ await action('go:'+id)
+ assert.deepEqual(await ev('current.ids'),original)
+}
 try{
  await p.goto(process.argv[2]||new URL('../index.html',import.meta.url).href)
  await screenshot('home')
@@ -126,7 +175,9 @@ try{
  }
  return issues
  })()`)
- console.log({issues,errors,stats:await ev('[all.length,known(tests),known(oral)]')})
+ await checkPending('ticket',10)
+ await checkPending('oral',2)
+ console.log({issues,errors,pending:'test and colloquium passed'})
  assert.deepEqual(errors,[])
  assert.deepEqual(issues,[])
 } finally{await browser.close()}

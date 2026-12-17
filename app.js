@@ -55,6 +55,31 @@ const modes=[
  ['marathon','Марафон',`Весь тест · ${tests.length} вопросов`,'Начать марафон'],
  ['oral','Коллоквиум','2 вопроса · ответ от руки','Взять билет']
 ]
+const tickets={
+ ticket:{pool:tests,limit:10},
+ oral:{pool:oral,limit:2}
+}
+const remaining=id=>tickets[id].pool.filter(q=>status(q)!==true)
+const baseMode=mode=>mode.replace(/Pending$/,'')
+function modeCard([id,name,desc,text],i){
+ const config=tickets[id]
+ const pending=config && data.onlyPending?.[id]
+ const mode=pending?id+'Pending':id
+ const run=data.runs[mode]
+ const left=config?remaining(id).length:0
+ const empty=pending && !left
+ let description=desc
+ if(run)description='Отвечено '+Object.keys(run.answers).length+' из '+run.ids.length
+ else if(empty)description='Все вопросы выучены'
+ else if(pending && left<config.limit)description='В билете '+left+' '+(left===1?'вопрос':left<5?'вопроса':'вопросов')
+ const toggle=config?btn('pending:'+id,
+  `<span class="track"></span>Только невыученные <b>${left}</b>`,
+  'pendingToggle',`role="switch" aria-checked="${!!pending}" aria-label="Только невыученные · ${name} · осталось ${left}"`):''
+ return `<section class="panel mode m${i}">${drawing(i)}<span class="tag">${i===2?'Самопроверка':'Тест'}</span><h3>${name}</h3>
+ <div class="muted">${description}</div>
+ ${toggle}
+ <div class="row">${btn('go:'+mode,(run?'Продолжить':empty?'Всё выучено':text)+icon(empty&&!run?'check':'arrow-right'),'start',empty&&!run?'disabled':'')}${run&&!empty?tool('new:'+mode,'rotate-ccw','Начать заново'):''}</div></section>`
+}
 function banner(){
  const n=known(all), percent=pct(n,all.length)
  return `<section class="banner">
@@ -66,12 +91,7 @@ function banner(){
 }
 function home(){
  main.innerHTML=banner()+`<div class="line heading"><h2>Режим тренировки</h2>${errors(all).length?btn('errors',icon('list-restart')+'Повторить ошибки · '+errors(all).length):''}</div>
- <div class="modes">${modes.map(([id,name,desc,text],i)=>{
- const run=data.runs[id]
- return `<section class="panel mode m${i}">${drawing(i)}<span class="tag">${i===2?'Самопроверка':'Тест'}</span><h3>${name}</h3>
- <div class="muted">${run?'Отвечено '+Object.keys(run.answers).length+' из '+run.ids.length:desc}</div>
- <div class="row">${btn('go:'+id,(run?'Продолжить':text)+icon('arrow-right'),'start')}${run?tool('new:'+id,'rotate-ccw','Начать заново'):''}</div></section>`
- }).join('')}</div>
+ <div class="modes">${modes.map(modeCard).join('')}</div>
  ${data.runs.focus?`<div class="line panel resume"><strong>${safe(data.runs.focus.name)}</strong>${btn('go:focus','Продолжить '+icon('arrow-right'))}</div>`:''}
  <div class="line heading"><h2>Темы <small>${topics.length}</small></h2>${btn('bank','Все вопросы '+icon('arrow-right'))}</div>
  ${topicTable()}`
@@ -140,8 +160,10 @@ function launch(mode,renew=false){
  if(data.runs[mode]&&!renew){
   active=mode;current=data.runs[mode];openRun()
  }else{
-  const qs=mode==='oral'?shuffle(oral).slice(0,2):mode==='ticket'?shuffle(tests).slice(0,10):tests
-  start(mode,qs,modes.find(m=>m[0]===mode)[1])
+  const id=baseMode(mode), pending=mode!==id, config=tickets[id]
+  const qs=config?shuffle(pending?remaining(id):config.pool).slice(0,config.limit):tests
+  if(!qs.length)return toast('Все вопросы выучены')
+  start(mode,qs,modes.find(m=>m[0]===id)[1]+(pending?' · Только невыученные':''))
  }
 }
 function openRun(){
@@ -185,12 +207,15 @@ function summary(){
  const {ids,answers}=current, wrong=ids.filter(id=>!answers[id]), correct=ids.length-wrong.length
  const score=correct-wrong.length
  const hasTest=ids.every(id=>!byId[id].page)
+ const id=baseMode(active)
+ const left=id!==active?remaining(id).length:null
  main.innerHTML=`<section class="panel score"><div class="mini">${icon('target')}</div><h1>${safe(current.name)} · итог</h1>
  <h2>${correct} из ${ids.length} ${hasTest?'правильно':'выучено'}</h2>
  <p>${hasTest?'Счёт '+(score>0?'+':'')+score+' · ':''}Повторить · ${wrong.length}</p>
+ ${left===null?'':left?`<p>Осталось выучить · ${left}</p>`:'<p class="good">Все вопросы этого раздела выучены!</p>'}
  <div class="row wrapRow">${btn('jump:0',icon('book-open')+'Разбор ответов','outline')}
  ${wrong.length?btn('retry','Повторить ошибки','primary'):''}
- ${btn('again',active==='ticket'||active==='oral'?'Новый билет':'Пройти ещё раз','outline')}${btn(back,'Вернуться')}</div></section>`
+ ${left===0?'':btn('again',tickets[id]?'Новый билет':'Пройти ещё раз','outline')}${btn(back,'Вернуться')}</div></section>`
  window.scrollTo(0,0)
 }
 
@@ -344,6 +369,7 @@ function setupPad(q,answered){
 function help(){
  modal('Как заниматься',`<p>В билете 10 случайных утверждений без повторов. В марафоне все ${tests.length} идут по порядку. Выберите «Верно» или «Неверно» клавишами 1 и 2. Enter после ответа открывает следующий вопрос. Правильный ответ даёт +1, ошибка −1.</p>
  <p>В коллоквиуме два вопроса. Пишите мышью, пальцем или на клавиатуре. Откройте ответ и под ним нажмите «Знаю» или «Повторить». Просмотр сам по себе ничего не засчитывает.</p>
+ <p>«Только невыученные» берёт вопросы без ответа и со статусом «Повторить». Число рядом с переключателем показывает, сколько их осталось. Если вопросов меньше размера билета, в него попадут все оставшиеся. Обычный билет и билет с фильтром сохраняются отдельно.</p>
  <p>Каждый вопрос учитывается один раз по последней оценке. Ошибка возвращает его в «Повторить». Сводный процент округляется вниз. Прогресс сохраняется в этом браузере.</p>
  <h3>Материалы</h3>
  <p>Оценки следуют исходному банку. Знак ⚠ означает, что авторы банка не нашли подтверждения по ключу. Разбор составлен отдельно. Кнопка с книгой в банке показывает разбор без изменения оценок. Ссылки на слайды относятся к презентациям Л01, Л02 и Л04–Л08. Л00, Л03 и записи к комплекту не приложены. Спорные формулировки отмечены в разборе.</p>
@@ -400,6 +426,14 @@ document.addEventListener('click',e=>{
  if(a==='topic'||a==='filter'){filter={[a==='topic'?'topic':'status']:v};return show('bank')}
  if(a==='theme'){data.dark=!data.dark;save();header()}
  if(a==='help')help()
+ if(a==='pending'){
+  data.onlyPending??={}
+  data.onlyPending[v]=!data.onlyPending[v]
+  save()
+  home()
+  $('[data-action="pending:'+v+'"]').focus({preventScroll:true})
+  return
+ }
  if(a==='close')dialog.close()
  if(a==='go'||a==='new'){dialog.close();launch(v,a==='new')}
  if(a==='errors')start('focus',shuffle(errors(all)),'Работа над ошибками')
