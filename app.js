@@ -156,6 +156,9 @@ function grade(ok){
  data.history[id]={ok,attempts:(old?.attempts||0)+1,hits:(old?.hits||0)+Number(ok)}
  save()
  run()
+ if(!byId[id].page && $('#detail h3').getBoundingClientRect().bottom>window.innerHeight){
+  $('.choices').scrollIntoView({block:'start'})
+ }
 }
 function next(){
  const {ids,index,answers}=current
@@ -250,8 +253,8 @@ function run(){
  <h2>${safe(q.title)}</h2>
  ${q.page?writing(q,answered,ok,nextButton):`<div class="choices">${[true,false].map((v,i)=>btn('answer:'+Number(v),icon(i?'x':'check')+label(v)+`<kbd>${i+1}</kbd>`,'choice '+(answered?(v===q.value?'yes':!ok?'no':''):''),answered?'disabled':'')).join('')}</div>
  ${answered?`<div class="line wrapRow feedback"><b class="${ok?'good':'bad'}">${ok?'Правильно · +1':'Ошибка · −1'} · Вы ответили «${label(ok===q.value)}»</b>
- <div class="row">${btn('explain',icon('book-open')+'Разбор ответа','outline')}${nextButton}</div></div>
- <div id="detail" ${finished?'':'hidden'}>${explanation(q)}</div>`:'<div class="hint">За правильный ответ +1, за ошибку −1</div>'}`}
+ <div class="row">${btn('explain',icon('book-open')+'Скрыть разбор','outline','aria-controls="detail" aria-expanded="true"')}${nextButton}</div></div>
+ <div id="detail">${explanation(q)}</div>`:'<div class="hint">За правильный ответ +1, за ошибку −1</div>'}`}
  </section>
  <div class="line lower">${index>0?btn('jump:'+(index-1),icon('arrow-left')+'Назад'):'<span></span>'}
  ${!answered&&count<ids.length-1?btn('next','Пропустить'+icon('arrow-right')):''}</div></div>`
@@ -416,6 +419,10 @@ document.addEventListener('click',e=>{
  if(a==='explain'||a==='reveal'){
   const detail=$('#detail')
   detail.hidden=!detail.hidden
+  if(a==='explain'){
+   button.setAttribute('aria-expanded',String(!detail.hidden))
+   button.innerHTML=icon('book-open')+(detail.hidden?'Разбор ответа':'Скрыть разбор')
+  }
   if(a==='reveal'){
    if(!detail.hidden)detail.querySelector('.switch button').click()
    current.drafts[current.ids[current.index]].reveal=!detail.hidden
