@@ -64,6 +64,25 @@ h2 small{display:inline-block;background:var(--line);border-radius:20px;padding:
 .mode h3{margin:18px 0 6px;max-width:80%;font-size:clamp(19px,1.8vw,22px)}
 .mode .row{margin-top:auto;width:100%}
 .mode .muted{margin:0 0 14px}
+.topicSelect{width:100%;border:1px solid var(--line);border-radius:11px;min-height:40px;padding:8px 11px;margin:0 0 10px;text-align:left;font-size:13px}
+.topicSelect span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+.topicSelect b,.topicOption b{color:var(--muted);font-variant-numeric:tabular-nums}
+.topicSelect .icon{width:16px;height:16px}
+.topicSelect.chosen,.topicSelect:hover{background:var(--soft);color:var(--accent)}
+.picker{display:grid;gap:12px;margin-top:8px;font-size:14px}
+.picker .quiet{white-space:nowrap}
+.picker .quiet:disabled{color:var(--muted);opacity:.65}
+.topicOptions{max-height:clamp(120px,86dvh - 286px,540px);overflow:auto;overscroll-behavior:contain}
+.topicOption{display:flex;align-items:center;gap:12px;cursor:pointer;padding:11px 10px;border-radius:10px;font-weight:600}
+.topicOption:hover{background:var(--bg)}
+.topicOption:has(:checked){background:var(--soft);color:var(--accent)}
+.topicOption input{flex:none;width:18px;height:18px;accent-color:#624ee6;margin:0;padding:0;cursor:pointer}
+.topicOption b{margin-left:auto}
+.pickerFooter{border-top:1px solid var(--line);padding-top:16px;font-weight:700}
+@media(max-width:550px){
+ dialog:has(.picker){padding:17px}
+ .pickerFooter span{font-size:13px}
+}
 .pendingToggle{width:100%;margin:-5px 0 10px;min-height:38px;justify-content:flex-start;gap:8px;font-size:13px;font-weight:650;color:var(--muted);text-align:left}
 .pendingToggle b{margin-left:auto;font-size:13px;font-variant-numeric:tabular-nums}
 .track{padding:3px;flex:none;width:33px;border-radius:20px;background:#9197ae;transition:background .16s}

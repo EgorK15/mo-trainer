@@ -59,25 +59,75 @@ const tickets={
  ticket:{pool:tests,limit:10},
  oral:{pool:oral,limit:2}
 }
-const remaining=id=>tickets[id].pool.filter(q=>status(q)!==true)
 const baseMode=mode=>mode.replace(/Pending$/,'')
+const selectedTopics=id=>data.ticketTopics?.[id]??[]
+const runKey=mode=>[mode,...selectedTopics(baseMode(mode))].join('.')
+const ticketPool=(id,pending,selection=selectedTopics(id))=>tickets[id].pool.filter(q=>
+ (!selection.length||selection.includes(q.topic))&&(!pending||status(q)!==true))
+const topicLabel=ids=>!ids.length?'Все темы':ids.length===1?topics[ids[0]][0]:'Выбрано тем · '+ids.length
+function chooseTopics(id){
+ const {pool,limit}=tickets[id]
+ const pending=data.onlyPending?.[id]
+ const selected=selectedTopics(id)
+ const rows=topics.map(([title],n)=>{
+  const questions=pool.filter(q=>q.topic===n)
+  if(!questions.length)return ''
+  const count=questions.length-(pending?known(questions):0)
+  return `<label class="topicOption"><input type="checkbox" value="${n}" ${selected.includes(n)?'checked':''}><span>${title}</span><b>${count}</b></label>`
+ }).join('')
+ modal('Темы билета',`<div class="picker">
+  <div class="muted">${type(pool[0])} · ${pending?'Только невыученные':'Все вопросы'}</div>
+  <div class="line"><strong>Выберите одну или несколько тем</strong><button class="quiet" id="clearTopics">Все темы</button></div>
+  <div class="topicOptions">${rows}</div>
+  <div class="line pickerFooter"><span aria-live="polite"></span><button class="primary" id="applyTopics">Применить</button></div>
+ </div>`)
+ const options=$('.topicOptions')
+ const selection=()=>Array.from(options.querySelectorAll('input:checked'),el=>+el.value)
+ function update(){
+  const ids=selection()
+  const count=ticketPool(id,pending,ids).length
+  $('.pickerFooter span').textContent=count?'В билете '+Math.min(count,limit)+' из '+count:'Нет невыученных вопросов'
+  $('#clearTopics').disabled=!ids.length
+ }
+ options.onchange=update
+ $('#clearTopics').onclick=()=>{
+  options.querySelectorAll('input').forEach(el=>el.checked=false)
+  update()
+ }
+ $('#applyTopics').onclick=()=>{
+  data.ticketTopics??={}
+  const ids=selection()
+  data.ticketTopics[id]=ids.length===options.children.length?[]:ids
+  save()
+  dialog.close()
+  home()
+  $('[data-action="topics:'+id+'"]').focus({preventScroll:true})
+ }
+ update()
+}
 function modeCard([id,name,desc,text],i){
  const config=tickets[id]
  const pending=config && data.onlyPending?.[id]
  const mode=pending?id+'Pending':id
- const run=data.runs[mode]
- const left=config?remaining(id).length:0
- const empty=pending && !left
+ const run=data.runs[runKey(mode)]
+ const left=config?ticketPool(id,true).length:0
+ const total=config?ticketPool(id,false).length:0
+ const available=pending?left:total
+ const empty=config && !available
+ const selected=selectedTopics(id)
  let description=desc
  if(run)description='Отвечено '+Object.keys(run.answers).length+' из '+run.ids.length
  else if(empty)description='Все вопросы выучены'
- else if(pending && left<config.limit)description='В билете '+left+' '+(left===1?'вопрос':left<5?'вопроса':'вопросов')
+ else if(config && available<config.limit)description='В билете '+available+' '+(available===1?'вопрос':available<5?'вопроса':'вопросов')
+ const choose=config?btn('topics:'+id,
+  icon('list-filter')+`<span>${topicLabel(selected)}</span><b>${total}</b>`+icon('chevron-down'),
+  'topicSelect'+(selected.length?' chosen':''),`aria-haspopup="dialog" title="Выбрать темы · ${name}"`):''
  const toggle=config?btn('pending:'+id,
   `<span class="track"></span>Только невыученные <b>${left}</b>`,
   'pendingToggle',`role="switch" aria-checked="${!!pending}" aria-label="Только невыученные · ${name} · осталось ${left}"`):''
  return `<section class="panel mode m${i}">${drawing(i)}<span class="tag">${i===2?'Самопроверка':'Тест'}</span><h3>${name}</h3>
  <div class="muted">${description}</div>
- ${toggle}
+ ${choose}${toggle}
  <div class="row">${btn('go:'+mode,(run?'Продолжить':empty?'Всё выучено':text)+icon(empty&&!run?'check':'arrow-right'),'start',empty&&!run?'disabled':'')}${run&&!empty?tool('new:'+mode,'rotate-ccw','Начать заново'):''}</div></section>`
 }
 function banner(){
@@ -146,24 +196,28 @@ function shuffle(arr){
  return a
 }
 function start(mode,qs,name,force=false){
- if(!force&&data.runs[mode]){
-  modal('Начать заново?',`<p>Текущий сеанс «${safe(data.runs[mode].name)}» и его черновики заменятся. Оценки по вопросам сохранятся.</p>${btn('confirm','Начать заново','primary','id="confirm"')} ${btn('go:'+mode,'Продолжить текущий')}`)
+ const slot=runKey(mode)
+ if(!force&&data.runs[slot]){
+  modal('Начать заново?',`<p>Текущий сеанс «${safe(data.runs[slot].name)}» и его черновики заменятся. Оценки по вопросам сохранятся.</p>${btn('confirm','Начать заново','primary','id="confirm"')} ${btn('go:'+mode,'Продолжить текущий')}`)
   $('#confirm').onclick=()=>{dialog.close();start(mode,qs,name,true)}
   return
  }
  const ids=qs.map(q=>q.id)
- current=data.runs[mode]={ids,name,index:0,answers:{},drafts:{}}
+ current=data.runs[slot]={ids,name,index:0,answers:{},drafts:{}}
  active=mode
  openRun()
 }
 function launch(mode,renew=false){
- if(data.runs[mode]&&!renew){
-  active=mode;current=data.runs[mode];openRun()
+ const saved=data.runs[runKey(mode)]
+ if(saved&&!renew){
+  active=mode;current=saved;openRun()
  }else{
   const id=baseMode(mode), pending=mode!==id, config=tickets[id]
-  const qs=config?shuffle(pending?remaining(id):config.pool).slice(0,config.limit):tests
+  const qs=config?shuffle(ticketPool(id,pending)).slice(0,config.limit):tests
   if(!qs.length)return toast('Все вопросы выучены')
-  start(mode,qs,modes.find(m=>m[0]===id)[1]+(pending?' · Только невыученные':''))
+  const selected=selectedTopics(id)
+  const title=modes.find(m=>m[0]===id)[1]+(selected.length?' · '+topicLabel(selected):'')
+  start(mode,qs,title+(pending?' · Только невыученные':''))
  }
 }
 function openRun(){
@@ -189,7 +243,7 @@ function next(){
   else jump(index+1)
  }else if(ids.every(id=>id in answers)){
   current.finished=true
-  delete data.runs[active]
+  delete data.runs[runKey(active)]
   save();summary()
  }else{
   let i=(index+1)%ids.length
@@ -208,11 +262,11 @@ function summary(){
  const score=correct-wrong.length
  const hasTest=ids.every(id=>!byId[id].page)
  const id=baseMode(active)
- const left=id!==active?remaining(id).length:null
+ const left=id!==active?ticketPool(id,true).length:null
  main.innerHTML=`<section class="panel score"><div class="mini">${icon('target')}</div><h1>${safe(current.name)} · итог</h1>
  <h2>${correct} из ${ids.length} ${hasTest?'правильно':'выучено'}</h2>
  <p>${hasTest?'Счёт '+(score>0?'+':'')+score+' · ':''}Повторить · ${wrong.length}</p>
- ${left===null?'':left?`<p>Осталось выучить · ${left}</p>`:'<p class="good">Все вопросы этого раздела выучены!</p>'}
+ ${left===null?'':left?`<p>Осталось выучить · ${left}</p>`:'<p class="good">Все вопросы по выбранным темам выучены!</p>'}
  <div class="row wrapRow">${btn('jump:0',icon('book-open')+'Разбор ответов','outline')}
  ${wrong.length?btn('retry','Повторить ошибки','primary'):''}
  ${left===0?'':btn('again',tickets[id]?'Новый билет':'Пройти ещё раз','outline')}${btn(back,'Вернуться')}</div></section>`
@@ -369,6 +423,7 @@ function setupPad(q,answered){
 function help(){
  modal('Как заниматься',`<p>В билете 10 случайных утверждений без повторов. В марафоне все ${tests.length} идут по порядку. Выберите «Верно» или «Неверно» клавишами 1 и 2. Enter после ответа открывает следующий вопрос. Правильный ответ даёт +1, ошибка −1.</p>
  <p>В коллоквиуме два вопроса. Пишите мышью, пальцем или на клавиатуре. Откройте ответ и под ним нажмите «Знаю» или «Повторить». Просмотр сам по себе ничего не засчитывает.</p>
+ <p>Нажмите «Все темы» на карточке билета и отметьте нужные темы. Вопросы выбираются случайно из их общего списка. Чтобы снять ограничение, в окне выбора нажмите «Все темы» и «Применить». Для каждого набора тем сохраняется свой билет.</p>
  <p>«Только невыученные» берёт вопросы без ответа и со статусом «Повторить». Число рядом с переключателем показывает, сколько их осталось. Если вопросов меньше размера билета, в него попадут все оставшиеся. Обычный билет и билет с фильтром сохраняются отдельно.</p>
  <p>Каждый вопрос учитывается один раз по последней оценке. Ошибка возвращает его в «Повторить». Сводный процент округляется вниз. Прогресс сохраняется в этом браузере.</p>
  <h3>Материалы</h3>
@@ -426,6 +481,7 @@ document.addEventListener('click',e=>{
  if(a==='topic'||a==='filter'){filter={[a==='topic'?'topic':'status']:v};return show('bank')}
  if(a==='theme'){data.dark=!data.dark;save();header()}
  if(a==='help')help()
+ if(a==='topics')return chooseTopics(v)
  if(a==='pending'){
   data.onlyPending??={}
   data.onlyPending[v]=!data.onlyPending[v]
